@@ -5,23 +5,61 @@ Every pipeline step is traced; failures are diagnosed automatically via backward
 
 ## Quick Start
 
+Needs Python 3.11 or later.
+
 ```bash
+git clone https://github.com/RottenBanana420/rag-pipeline-failure-forensics.git
+cd rag-pipeline-failure-forensics
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev]"
-cp .env.example .env   # embeddings/retrieval default to local sentence_transformers (no key needed),
-                        # but ANTHROPIC_API_KEY is required by default too — answer generation and
-                        # all five LLM-judge providers (citation, completeness, root-cause,
-                        # failure-category, evidence-chain) default to anthropic. `pytest` itself
-                        # doesn't need a real key (unit tests mock generation/the judges).
+pip install -e ".[llm-anthropic,frontend]"
+cp .env.example .env   # set ANTHROPIC_API_KEY
+```
+
+Embeddings and reranking run locally by default (sentence-transformers, no key; models download on first use).
+Answer generation and the LLM judges default to Anthropic and need `ANTHROPIC_API_KEY`.
+
+There is no ingestion command yet (`scripts/seed_corpus.py` is a stub). To try the dashboard, index the sample
+corpus in `data/golden/corpus/`:
+
+```bash
+python -c "from src.config import settings; from src.evaluation.corpus import ensure_golden_corpus_indexed; ensure_golden_corpus_indexed(settings)"
+streamlit run src/frontend/app.py
+```
+
+The app has a query dashboard and a trace view with diagnosis, diff and flagging.
+
+To run the golden-dataset evaluation (calls the LLM API, so it costs money):
+
+```bash
+python scripts/run_eval.py --limit 5
+```
+
+## Tests
+
+The tests cover every provider, so they need all the optional extras. No API key is needed.
+
+```bash
+pip install -e ".[dev,frontend,llm-anthropic,embed-openai,embed-voyage,embed-gemini,embed-cohere]"
 pytest
 ```
 
-To also run the frontend (query dashboard + trace/diff view, Streamlit):
+## Layout
 
-```bash
-pip install -e ".[dev,frontend]"
-streamlit run src/frontend/app.py
+```
+src/
+  ingestion/    document loading and chunking
+  retrieval/    embeddings, ChromaDB, BM25, rank fusion, reranking
+  generation/   grounded answers, citation checks, confidence scoring
+  tracing/      spans, JSON trace files, SQLite index
+  analysis/     root-cause span, failure category, evidence chain
+  evaluation/   golden-dataset metrics
+  frontend/     Streamlit app
+  api/          placeholder for the planned FastAPI layer
+scripts/        run_eval.py
+data/golden/    sample corpus and Q&A pairs
+tests/          unit and integration tests
+docs/           architecture, decisions and project spec
 ```
 
 ## Architecture
